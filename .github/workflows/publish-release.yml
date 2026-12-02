@@ -1,0 +1,27 @@
+name: Publish mod release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged sources
+        uses: actions/checkout@v4
+
+      - name: Create GitHub release with mod JARs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "release-assets/forcefield-1.0.0.jar" \
+            "release-assets/worldbackup-1.0.0.jar" \
+            --title "JARVIS Home $RELEASE_TAG" \
+            --notes-file .github/RELEASE_NOTES.md
