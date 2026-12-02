@@ -1,43 +1,41 @@
 # Automatic World Backup
 
-Mod independente para Minecraft 1.7.10, Forge 10.13.4.1614 e Java 8. Agenda snapshots do mundo do servidor e mantém o backup compactado mais recente.
+An independent scheduled world backup mod for **Minecraft 1.7.10**, **Forge 10.13.4.1614**, and **Java 8**.
 
-O [README principal](../README.md) descreve os dois mods do workspace, a instalação, arquitetura e instruções para continuar o desenvolvimento.
+## Download and install
 
-## Menu e permissões
+Download `worldbackup-1.0.0.jar` from [GitHub Releases](https://github.com/trevisz/JARVISHome/releases). Install the same JAR on the Forge server and each client. In multiplayer, backup jobs read and write the server's world folder; installing only on a client does not back up that client's files.
 
-No jogo, abra **Opções → Controles** para configurar a tecla **B** e usá-la para abrir o menu. A tela mostra o estado do serviço, o intervalo em horas e a data/hora do último backup.
+## In-game menu
 
-- O serviço começa desligado e o intervalo padrão é 12 horas.
-- O intervalo aceito é de 1 a 720 horas.
-- Todos podem consultar o estado; apenas operadores com permissão de comando nível 2 podem alterar as configurações.
-- Singleplayer usa o servidor integrado. Multiplayer executa a cópia no servidor.
-- Em multiplayer, instale este JAR no servidor Forge e nos clientes conectados. O caminho do backup e a disponibilidade de WinRAR são avaliados na máquina do servidor; clientes não copiam arquivos do próprio computador.
+Press **B** to open the menu. Change the binding under **Options → Controls**.
 
-## Como o backup é criado
+- Initial state: disabled.
+- Default interval: 12 hours.
+- Valid interval: 1–720 hours.
+- Connected players can view state and last successful backup time.
+- Only operators with command permission level 2 can enable/disable the service or change the interval.
 
-1. O servidor executa `save-all` quando o temporizador vence.
-2. Durante a cópia do snapshot, o mod pausa temporariamente o salvamento automático com `save-off`; executa `save-on` assim que a cópia termina.
-3. A cópia inclui os arquivos da pasta do mundo, dimensões, dados de jogadores e dados de mods. `session.lock` é excluído.
-4. Uma thread separada cria um arquivo `.rar` com WinRAR se o executável for localizado; sem ele, cria `.zip` com a biblioteca padrão do Java.
-5. Os arquivos ficam em `<pasta-do-mundo>_backups`, ao lado da pasta do mundo, com data e hora no nome.
-6. O backup anterior só é removido depois de o novo arquivo ser criado com sucesso. O mod mantém o novo e tenta apagar os `.rar`/`.zip` mais antigos daquele mundo.
+Singleplayer uses its integrated server, so the same server-side service runs there.
 
-O chat global informa início, sucesso, erro ou aviso de limpeza. Se a criação falhar, o mod informa o motivo e tenta reativar o salvamento. A compactação ocorre depois que o snapshot terminou, fora da thread principal.
+## Backup lifecycle
 
-## Compilação
+1. At the configured interval, the server executes `save-all`.
+2. It temporarily disables automatic saves while copying a snapshot, then restores saves when the copy completes.
+3. The snapshot contains the complete world directory, including dimensions, player files and mod data; `session.lock` is omitted.
+4. A worker compresses the copy. WinRAR CLI is used when found on the server; otherwise Java creates a ZIP archive.
+5. Output is written beside the world directory into `<world-name>_backups`, with a timestamped filename.
+6. The old archive is deleted only after the new archive was created successfully, preserving the most recent successful backup.
+7. The server broadcasts start, success, warning and error messages. The last-backup time is stored in world data.
 
-Use Java 8:
+The archive path and WinRAR availability are determined by the server's operating system and installation. Verify important backups by restoring them into a separate test world.
+
+## Build
+
+With Java 8, run from this directory:
 
 ```powershell
 .\gradlew.bat reobf
 ```
 
-O JAR distribuível fica em `build/libs/worldbackup-1.0.0.jar`. Use `reobf` para gerar o arquivo de runtime do Forge; não distribua a saída crua da tarefa `jar`.
-
-## Estrutura do código
-
-- `BackupStateData.java`: estado e agenda persistidos nos dados do mundo;
-- `BackupService.java`: `save-all`, snapshot, compactação, rotação e status;
-- `WorldBackupEvents.java`: temporizador, permissões e mensagens globais;
-- `gui/`, `client/` e `network/`: menu, tecla, permissões consultadas no servidor e sincronização do estado.
+Use `build/libs/worldbackup-1.0.0.jar` for Forge. Do not distribute the raw `jar` task output; `reobf` applies the runtime mappings. See the root [README](../README.md) and [`CHATGPT.md`](../CHATGPT.md) for the combined project docs and contributor notes.
