@@ -1,0 +1,7 @@
+itemGroup.jarvisHome=JARVIS Home
+tile.forcefield.controller.name=Projetor J.A.R.V.I.S.
+tile.forcefield.controller_lite.name=Projetor de Barreira J.A.R.V.I.S. Lite
+tile.forcefield.barrier.name=Barreira de Proteção
+item.forcefield.legion_bracelet.name=Bracelete de Comando da Legião
+key.categories.jarvisHome=JARVIS Home
+key.jarvisHome.legion=Chamar / Recolher Legião de Ferro

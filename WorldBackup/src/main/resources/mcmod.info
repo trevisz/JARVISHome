@@ -1,0 +1,14 @@
+[
+  {
+    "modid": "worldbackup",
+    "name": "Automatic World Backup",
+    "description": "Creates and rotates server-side compressed world backups.",
+    "version": "${version}",
+    "mcversion": "1.7.10",
+    "authorList": ["SecurityWorldBackup"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]

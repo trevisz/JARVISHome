@@ -1,0 +1,7 @@
+itemGroup.jarvisHome=JARVIS Home
+tile.forcefield.controller.name=J.A.R.V.I.S. Projector
+tile.forcefield.controller_lite.name=J.A.R.V.I.S. Lite Projector
+tile.forcefield.barrier.name=Force Field
+item.forcefield.legion_bracelet.name=Iron Legion Command Bracelet
+key.categories.jarvisHome=JARVIS Home
+key.jarvisHome.legion=Call / Recall Iron Legion

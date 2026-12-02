@@ -1,0 +1,83 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { url = 'https://nexus.gtnewhorizons.com/repository/public/' }
+        maven { url = 'https://maven.minecraftforge.net' }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:1.2.11.dirty'
+    }
+}
+
+apply plugin: 'forge'
+
+configurations {
+    mp3Decoder
+    compile.extendsFrom mp3Decoder
+}
+
+dependencies {
+    mp3Decoder 'javazoom:jlayer:1.0.1'
+}
+
+jar {
+    from({ configurations.mp3Decoder.collect { zipTree(it) } }) {
+        include 'javazoom/**'
+    }
+}
+
+// Forge 1.7.10's published dev.json points three Scala modules at an obsolete
+// Maven group. Keep the old Forge metadata intact and redirect just those modules.
+configurations.all {
+    resolutionStrategy.dependencySubstitution {
+        substitute module('org.scala-lang:scala-parser-combinators_2.11') using module('org.scala-lang.modules:scala-parser-combinators_2.11:1.0.1')
+        substitute module('org.scala-lang:scala-swing_2.11') using module('org.scala-lang.modules:scala-swing_2.11:1.0.1')
+        substitute module('org.scala-lang:scala-xml_2.11') using module('org.scala-lang.modules:scala-xml_2.11:1.0.2')
+    }
+}
+
+version = '1.0.0'
+group = 'br.com.securityforcefield'
+archivesBaseName = 'forcefield'
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+minecraft {
+    version = '1.7.10-10.13.4.1614-1.7.10'
+    runDir = 'run'
+}
+
+// Forge Maven serves the 1.7.10 userdev jar but no POM. Bootstrap that official
+// artifact into ForgeGradle's expected cache before its extractUserDev task.
+def forgeArtifactVersion = '1.7.10-10.13.4.1614-1.7.10'
+def forgeUserdevJar = new File(gradle.gradleUserHomeDir,
+        "caches/minecraft/net/minecraftforge/forge/${forgeArtifactVersion}/forge-${forgeArtifactVersion}-userdev.jar")
+task downloadForgeUserdev {
+    outputs.file forgeUserdevJar
+    doLast {
+        if (!forgeUserdevJar.isFile()) {
+            forgeUserdevJar.parentFile.mkdirs()
+            def tempJar = new File(forgeUserdevJar.parentFile, forgeUserdevJar.name + '.part')
+            try {
+                new URL("https://maven.minecraftforge.net/net/minecraftforge/forge/${forgeArtifactVersion}/forge-${forgeArtifactVersion}-userdev.jar").withInputStream { input ->
+                    tempJar.withOutputStream { output -> output << input }
+                }
+                if (tempJar.length() < 1000000L) {
+                    throw new GradleException('Downloaded Forge userdev archive is unexpectedly small.')
+                }
+                if (!tempJar.renameTo(forgeUserdevJar)) {
+                    throw new GradleException("Could not move Forge userdev archive into ${forgeUserdevJar}.")
+                }
+            } finally {
+                if (tempJar.exists()) tempJar.delete()
+            }
+        }
+    }
+}
+tasks.matching { it.name == 'extractUserDev' }.all { dependsOn downloadForgeUserdev }
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('mcmod.info') { expand 'version': project.version }
+}

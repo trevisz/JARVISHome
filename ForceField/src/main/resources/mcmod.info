@@ -1,0 +1,14 @@
+[
+  {
+    "modid": "forcefield",
+    "name": "JARVIS Home",
+    "description": "J.A.R.V.I.S. home protection system.",
+    "version": "${version}",
+    "mcversion": "1.7.10",
+    "authorList": ["SecurityForceField"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]

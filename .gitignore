@@ -1,0 +1,11 @@
+.gradle/
+**/.gradle/
+**/build/
+**/run/
+*.log
+*.rar
+*.zip
+*.bak
+*.part
+.DS_Store
+Thumbs.db
