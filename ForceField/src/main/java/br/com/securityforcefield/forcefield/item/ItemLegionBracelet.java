@@ -37,6 +37,7 @@ public final class ItemLegionBracelet extends Item {
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z,
                              int side, float hitX, float hitY, float hitZ) {
         if (world.isRemote) return true;
+        if (LegionHangarService.handleStandInteraction(world, player, stack, x, y, z)) return true;
         if (side != 1) {
             player.addChatMessage(new ChatComponentText("§c[J.A.R.V.I.S.] §fSelecione o topo de um piso para posicionar o hangar."));
             return true;
@@ -101,7 +102,9 @@ public final class ItemLegionBracelet extends Item {
             int sx = originX + dx * placed * 2;
             int sz = originZ + dz * placed * 2;
             if (!world.setBlock(sx, y + 1, sz, stand, 0, 3)) break;
-            if (!LegionHangarService.configureStand(world, sx, y + 1, sz, LegionHangarService.SUIT_IDS[placed], player.getCommandSenderName())) {
+            if (!LegionHangarService.configureStand(world, sx, y + 1, sz,
+                    LegionHangarService.SUIT_IDS[placed], hangarId, placed, player.getUniqueID().toString())) {
+                LegionHangarService.clearStandInventory(world, sx, y + 1, sz);
                 world.setBlockToAir(sx, y + 1, sz);
                 break;
             }
@@ -110,7 +113,10 @@ public final class ItemLegionBracelet extends Item {
             for (int i = 0; i < placed; i++) {
                 int sx = originX + dx * i * 2;
                 int sz = originZ + dz * i * 2;
-                if (world.getBlock(sx, y + 1, sz) == stand) world.setBlockToAir(sx, y + 1, sz);
+                if (world.getBlock(sx, y + 1, sz) == stand) {
+                    LegionHangarService.clearStandInventory(world, sx, y + 1, sz);
+                    world.setBlockToAir(sx, y + 1, sz);
+                }
             }
             player.addChatMessage(new ChatComponentText("§c[J.A.R.V.I.S.] §fNão foi possível preparar os expositores do Fisk. Nenhum bloco preexistente foi substituído."));
             return true;
@@ -118,7 +124,7 @@ public final class ItemLegionBracelet extends Item {
 
         data.create(hangarId, player.getUniqueID().toString(), world.provider.dimensionId,
                 originX, y + 1, originZ, dx, dz);
-        player.addChatMessage(new ChatComponentText("§b[J.A.R.V.I.S.] §fHangar registrado. Dez armaduras Sentry estão prontas; tecla padrão: G."));
+        player.addChatMessage(new ChatComponentText("§b[J.A.R.V.I.S.] §fHangar registrado com dez armaduras visíveis. G chama a Legião; H chama uma armadura solo."));
         return true;
     }
 }

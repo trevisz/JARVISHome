@@ -47,11 +47,17 @@ public final class JarvisAudioClient {
 
     public static void playLegionAudio(int clip, double x, double y, double z) {
         String filename;
+        long delayBeforeMillis = 0L;
         switch (clip) {
             case 0: filename = "ChamarLegiao.mp3"; break;
             case 1: filename = "JarvisChegada.mp3"; break;
             case 2: filename = "DispensarLegiao.mp3"; break;
             case 3: filename = "JarviRetornando.mp3"; break;
+            case 4: filename = "ChamandoTraje.mp3"; break;
+            case 5:
+                filename = "RespostaJarvis.mp3";
+                delayBeforeMillis = 1800L;
+                break;
             default: return;
         }
         net.minecraft.client.entity.EntityClientPlayerMP player =
@@ -60,12 +66,16 @@ public final class JarvisAudioClient {
         double dx = player.posX - x, dy = player.posY + player.getEyeHeight() - y, dz = player.posZ - z;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         float attenuation = (float) Math.min(24.0D, Math.max(0.0D, distance - 8.0D) * 0.38D);
-        enqueue(filename, attenuation, null);
+        enqueue(filename, attenuation, null, delayBeforeMillis);
     }
 
     private static void enqueue(String filename, float attenuationDb, Runnable finished) {
+        enqueue(filename, attenuationDb, finished, 0L);
+    }
+
+    private static void enqueue(String filename, float attenuationDb, Runnable finished, long delayBeforeMillis) {
         synchronized (LOCK) {
-            QUEUE.add(new AudioClip(filename, attenuationDb, finished));
+            QUEUE.add(new AudioClip(filename, attenuationDb, finished, delayBeforeMillis));
             if (workerRunning) return;
             workerRunning = true;
         }
@@ -85,6 +95,15 @@ public final class JarvisAudioClient {
                     activePlayer = null;
                     workerRunning = false;
                     return;
+                }
+            }
+
+            if (clip.delayBeforeMillis > 0L) {
+                try { Thread.sleep(clip.delayBeforeMillis); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    finish(clip);
+                    continue;
                 }
             }
 
@@ -121,10 +140,12 @@ public final class JarvisAudioClient {
         final String filename;
         final float attenuationDb;
         final Runnable finished;
-        AudioClip(String filename, float attenuationDb, Runnable finished) {
+        final long delayBeforeMillis;
+        AudioClip(String filename, float attenuationDb, Runnable finished, long delayBeforeMillis) {
             this.filename = filename;
             this.attenuationDb = attenuationDb;
             this.finished = finished;
+            this.delayBeforeMillis = delayBeforeMillis;
         }
     }
 

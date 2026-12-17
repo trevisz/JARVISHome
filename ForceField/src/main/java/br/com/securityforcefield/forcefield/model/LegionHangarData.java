@@ -39,7 +39,6 @@ public final class LegionHangarData extends WorldSavedData {
     public void setActive(Hangar hangar, boolean active) {
         if (hangar == null || hangar.active == active) return;
         hangar.active = active;
-        if (!active) hangar.activeMask = 0;
         markDirty();
     }
 
@@ -51,11 +50,23 @@ public final class LegionHangarData extends WorldSavedData {
         if (hangar != null && hangar.restoreMask != mask) { hangar.restoreMask = mask; markDirty(); }
     }
 
+    public void addRestoreMask(Hangar hangar, int mask) {
+        if (hangar != null) setRestoreMask(hangar, hangar.restoreMask | mask);
+    }
+
+    public void setSoloIndex(Hangar hangar, int index) {
+        if (hangar != null && hangar.soloIndex != index) { hangar.soloIndex = index; markDirty(); }
+    }
+
     public Hangar create(String id, String owner, int dimension, int x, int y, int z, int dx, int dz) {
         Hangar hangar = new Hangar(id, owner, dimension, x, y, z, dx, dz);
         hangars.put(id, hangar);
         markDirty();
         return hangar;
+    }
+
+    public void remove(Hangar hangar) {
+        if (hangar != null && hangars.remove(hangar.id) != null) markDirty();
     }
 
     @Override public void readFromNBT(NBTTagCompound tag) {
@@ -80,6 +91,7 @@ public final class LegionHangarData extends WorldSavedData {
         public long lastActionTick;
         public boolean active;
         public int activeMask, restoreMask;
+        public int soloIndex = -1;
 
         private Hangar(String id, String ownerUuid, int dimension, int x, int y, int z, int dx, int dz) {
             this.id = id; this.ownerUuid = ownerUuid; this.dimension = dimension;
@@ -93,6 +105,7 @@ public final class LegionHangarData extends WorldSavedData {
             tag.setInteger("dx", dx); tag.setInteger("dz", dz); tag.setLong("lastAction", lastActionTick);
             tag.setBoolean("active", active);
             tag.setInteger("activeMask", activeMask); tag.setInteger("restoreMask", restoreMask);
+            tag.setInteger("soloIndex", soloIndex);
             return tag;
         }
 
@@ -103,6 +116,7 @@ public final class LegionHangarData extends WorldSavedData {
             hangar.lastActionTick = tag.getLong("lastAction");
             hangar.active = tag.getBoolean("active");
             hangar.activeMask = tag.getInteger("activeMask"); hangar.restoreMask = tag.getInteger("restoreMask");
+            hangar.soloIndex = tag.hasKey("soloIndex") ? tag.getInteger("soloIndex") : -1;
             return hangar;
         }
 

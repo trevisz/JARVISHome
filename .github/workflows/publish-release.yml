@@ -21,7 +21,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           gh release create "$RELEASE_TAG" \
-            "release-assets/forcefield-1.0.0.jar" \
+            "release-assets/forcefield-1.2.0.jar" \
             "release-assets/worldbackup-1.0.0.jar" \
             --title "JARVIS Home $RELEASE_TAG" \
             --notes-file .github/RELEASE_NOTES.md

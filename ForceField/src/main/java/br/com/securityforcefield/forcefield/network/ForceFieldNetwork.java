@@ -43,7 +43,11 @@ public final class ForceFieldNetwork {
     }
 
     public static void requestLegionToggle() {
-        if (CHANNEL != null) CHANNEL.sendToServer(new LegionToggleMessage());
+        if (CHANNEL != null) CHANNEL.sendToServer(new LegionToggleMessage(false));
+    }
+
+    public static void requestSoloToggle() {
+        if (CHANNEL != null) CHANNEL.sendToServer(new LegionToggleMessage(true));
     }
 
     public static void playLegionAudio(net.minecraft.world.World world, double x, double y, double z, int clip) {

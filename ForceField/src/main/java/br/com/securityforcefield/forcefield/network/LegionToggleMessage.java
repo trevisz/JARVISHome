@@ -9,14 +9,16 @@ import net.minecraft.entity.player.EntityPlayerMP;
 
 /** Client key presses are only requests; ownership and bracelet checks run on the server thread. */
 public final class LegionToggleMessage implements IMessage {
+    private boolean solo;
     public LegionToggleMessage() { }
-    @Override public void fromBytes(ByteBuf buffer) { }
-    @Override public void toBytes(ByteBuf buffer) { }
+    public LegionToggleMessage(boolean solo) { this.solo = solo; }
+    @Override public void fromBytes(ByteBuf buffer) { solo = buffer.readBoolean(); }
+    @Override public void toBytes(ByteBuf buffer) { buffer.writeBoolean(solo); }
 
     public static final class Handler implements IMessageHandler<LegionToggleMessage, IMessage> {
         @Override public IMessage onMessage(LegionToggleMessage message, MessageContext context) {
             EntityPlayerMP player = context.getServerHandler().playerEntity;
-            LegionHangarService.queueToggle(player);
+            LegionHangarService.queueToggle(player, message.solo);
             return null;
         }
     }

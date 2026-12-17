@@ -27,9 +27,13 @@ import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.living.EnderTeleportEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingSpawnEvent;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.ExplosionEvent;
@@ -139,8 +143,40 @@ public final class ForceFieldServerEvents {
         LegionHangarService.onPlayerLogout(event.player);
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onEntityJoinWorld(EntityJoinWorldEvent event) {
+        LegionHangarService.onEntityJoin(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onLegionArmorInteract(EntityInteractEvent event) {
+        if (LegionHangarService.onEntityInteract(event.entityPlayer, event.target)) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onPilotDeath(LivingDeathEvent event) {
+        if (event.entityLiving instanceof EntityPlayer)
+            LegionHangarService.onPilotDeath((EntityPlayer) event.entityLiving);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onPilotDrops(LivingDropsEvent event) {
+        if (!(event.entityLiving instanceof EntityPlayer)) return;
+        java.util.Iterator<net.minecraft.entity.item.EntityItem> iterator = event.drops.iterator();
+        while (iterator.hasNext()) {
+            net.minecraft.item.ItemStack stack = iterator.next().getEntityItem();
+            NBTTagCompound tag = stack == null ? null : stack.getTagCompound();
+            if (tag != null && tag.hasKey("jarvis_hangar_id")) iterator.remove();
+        }
+    }
+
     @SubscribeEvent
     public void onLivingHurt(LivingHurtEvent event) {
+        if (LegionHangarService.isFriendlyFire(event)) {
+            event.setCanceled(true);
+            return;
+        }
+        LegionHangarService.onUnitHurt(event);
         Entity source = event.source == null ? null : event.source.getEntity();
         if (source instanceof EntityPlayer && !event.entityLiving.worldObj.isRemote)
             LegionHangarService.onOwnerAttack((EntityPlayer) source, event.entityLiving);
@@ -223,6 +259,10 @@ public final class ForceFieldServerEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onBlockBreak(BlockEvent.BreakEvent event) {
         if (event.world.isRemote) return;
+        if (LegionHangarService.protectStandBreak(event.world, event.x, event.y, event.z, event.getPlayer())) {
+            event.setCanceled(true);
+            return;
+        }
         ForceFieldData data = ForceFieldData.get(event.world);
         ForceField controllerField = data.atController(event.x, event.y, event.z, event.world.provider.dimensionId);
         if (controllerField != null && controllerField.active && !controllerField.isAuthorized(event.getPlayer())) {
@@ -270,6 +310,13 @@ public final class ForceFieldServerEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onHangarStandInteract(PlayerInteractEvent event) {
+        if (event.world.isRemote || event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
+        if (LegionHangarService.protectStandInteraction(event.world, event.x, event.y, event.z, event.entityPlayer))
+            event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onExplosion(ExplosionEvent.Detonate event) {
         if (event.world.isRemote) return;
         Entity actor = event.explosion.getExplosivePlacedBy();
@@ -278,6 +325,11 @@ public final class ForceFieldServerEvents {
         Set<String> loggedFields = new HashSet<String>();
         while (it.hasNext()) {
             ChunkPosition position = it.next();
+            if (LegionHangarService.protectStandFromExplosion(event.world, position.chunkPosX,
+                    position.chunkPosY, position.chunkPosZ)) {
+                it.remove();
+                continue;
+            }
             ForceField controllerField = data.atController(position.chunkPosX, position.chunkPosY, position.chunkPosZ,
                     event.world.provider.dimensionId);
             boolean protectsController = controllerField != null && controllerField.active

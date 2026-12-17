@@ -7,6 +7,8 @@ import cpw.mods.fml.common.Loader;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.ai.EntityAIBase;
+import net.minecraft.entity.ai.EntityAITasks;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -25,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Optional, reflection-only bridge to Fisk's Superheroes. */
 public final class IronLegionResponse {
+    private static DataVarAccess flyingAccess;
+    private static boolean flightAccessResolved;
     private static final double FORMATION_RADIUS = 4.0D;
     private static final double FORMATION_HEIGHT = 2.6D;
     private static final double FORMATION_HEIGHT_OFFSET = 0.2D;
@@ -251,6 +255,13 @@ public final class IronLegionResponse {
             ItemStack stack = new ItemStack(armor[itemPiece[piece]], 1, 0);
             NBTTagCompound tag = new NBTTagCompound();
             tag.setString("HeroType", heroId);
+            if (hangarId != null) {
+                tag.setString("jarvis_hangar_id", hangarId);
+                tag.setString("jarvis_owner_uuid", owner.getUniqueID().toString());
+                tag.setInteger("jarvis_unit_index", index);
+                tag.setBoolean("jarvis_on", true);
+                tag.setInteger("jarvis_sentry_on", 1);
+            }
             stack.setTagCompound(tag);
             unit.setCurrentItemOrArmor(entitySlot[piece], stack);
         }
@@ -265,11 +276,10 @@ public final class IronLegionResponse {
             unit.getEntityData().setInteger("jarvis_hangar_index", index);
         }
         unit.getEntityData().setBoolean("jarvis_legion_unit", true);
-        unit.noClip = true;
+        unit.noClip = false;
         unit.setHealth(unit.getMaxHealth());
         unit.setLocationAndAngles(x, y, z, unit.rotationYaw, unit.rotationPitch);
-        setFlying(unit, true);
-        if (hangarId != null) setSentryMode(unit);
+        setFlying(unit, false);
         return unit;
     }
 
@@ -284,7 +294,7 @@ public final class IronLegionResponse {
         return result;
     }
 
-    private static void preventArmorDrops(EntityLiving unit) {
+    static void preventArmorDrops(EntityLiving unit) {
         for (Class<?> type = unit.getClass(); type != null; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 if (field.getType() != float[].class) continue;
@@ -301,35 +311,105 @@ public final class IronLegionResponse {
     }
 
     static void setFlying(EntityLivingBase entity, boolean flying) {
-        try {
-            Class<?> vars = Class.forName("com.fiskmods.heroes.common.data.var.Vars");
-            Object dataKey = vars.getField("FLYING").get(null);
-            for (Method method : dataKey.getClass().getMethods()) {
-                if (!"set".equals(method.getName()) || method.getParameterTypes().length != 2
-                        || !method.getParameterTypes()[0].isAssignableFrom(entity.getClass())) continue;
-                method.invoke(dataKey, entity, Boolean.valueOf(flying));
-                return;
-            }
-        } catch (Exception ignored) { }
+        if (entity == null) return;
+        resolveFlightAccess();
+        if (flyingAccess != null) flyingAccess.setIfChanged(entity, Boolean.valueOf(flying));
     }
 
-    private static void setSentryMode(EntityLivingBase entity) {
+    static boolean isFlying(EntityLivingBase entity) {
+        if (entity == null) return false;
+        resolveFlightAccess();
+        if (flyingAccess == null) return false;
+        return Boolean.TRUE.equals(flyingAccess.get(entity));
+    }
+
+    private static synchronized void resolveFlightAccess() {
+        if (flightAccessResolved) return;
+        flightAccessResolved = true;
         try {
             Class<?> vars = Class.forName("com.fiskmods.heroes.common.data.var.Vars");
-            Object dataKey = null;
-            for (String fieldName : new String[] {"SENTRY_MODE", "SENTRY", "IS_SENTRY"}) {
-                try { dataKey = vars.getField(fieldName).get(null); break; }
-                catch (Exception ignored) { }
+            flyingAccess = DataVarAccess.create(vars.getField("FLYING").get(null));
+        } catch (Exception ignored) { flyingAccess = null; }
+    }
+
+    /**
+     * Hands movement and target choice of a hangar unit to LegionHangarService.
+     * Fisk 2.4.0 has no server-side "sentry mode" switch for EntityIronMan: its
+     * follow, wander and target tasks always run. Left in place they move the
+     * suit and pick targets on their own, fighting the hangar controller
+     * (random wandering, every unit chasing every mob, units drifting away from
+     * a docked solo suit). The ranged/melee attack and swimming tasks stay: they
+     * only act on the attack target this mod assigns.
+     */
+    static void takeOverNativeAI(EntityLiving unit) {
+        if (unit == null) return;
+        if (unit.tasks != null) {
+            List<EntityAIBase> remove = new ArrayList<EntityAIBase>();
+            for (Object entry : unit.tasks.taskEntries) {
+                if (!(entry instanceof EntityAITasks.EntityAITaskEntry)) continue;
+                EntityAITasks.EntityAITaskEntry task = (EntityAITasks.EntityAITaskEntry) entry;
+                if (task.action == null) continue;
+                String name = task.action.getClass().getName();
+                if ("com.fiskmods.heroes.common.entity.ai.EntityAIFollowOwner2".equals(name)
+                        || "com.fiskmods.heroes.common.entity.ai.EntityAIIronManWander".equals(name))
+                    remove.add(task.action);
             }
-            if (dataKey == null) return;
-            for (Method method : dataKey.getClass().getMethods()) {
-                if (!"set".equals(method.getName()) || method.getParameterTypes().length != 2
-                        || !method.getParameterTypes()[0].isAssignableFrom(entity.getClass())
-                        || !(method.getParameterTypes()[1] == boolean.class || method.getParameterTypes()[1] == Boolean.class)) continue;
-                method.invoke(dataKey, entity, Boolean.TRUE);
-                return;
+            for (EntityAIBase task : remove) unit.tasks.removeTask(task);
+        }
+        if (unit.targetTasks != null) {
+            List<EntityAIBase> remove = new ArrayList<EntityAIBase>();
+            for (Object entry : unit.targetTasks.taskEntries) {
+                if (entry instanceof EntityAITasks.EntityAITaskEntry
+                        && ((EntityAITasks.EntityAITaskEntry) entry).action != null)
+                    remove.add(((EntityAITasks.EntityAITaskEntry) entry).action);
             }
-        } catch (Exception ignored) { }
+            for (EntityAIBase task : remove) unit.targetTasks.removeTask(task);
+        }
+    }
+
+    private static final class DataVarAccess {
+        final Object key;
+        final Method getter, setter;
+
+        private DataVarAccess(Object key, Method getter, Method setter) {
+            this.key = key; this.getter = getter; this.setter = setter;
+        }
+
+        static DataVarAccess create(Object key) {
+            if (key == null) return null;
+            Method getter = null, setter = null;
+            for (Method method : key.getClass().getMethods()) {
+                Class<?>[] params = method.getParameterTypes();
+                if ("get".equals(method.getName()) && params.length == 1
+                        && Entity.class.isAssignableFrom(params[0])) getter = method;
+                if ("set".equals(method.getName()) && params.length == 2
+                        && Entity.class.isAssignableFrom(params[0])) setter = method;
+            }
+            if (getter == null || setter == null) return null;
+            return new DataVarAccess(key, getter, setter);
+        }
+
+        Object get(EntityLivingBase entity) {
+            try { return getter.invoke(key, entity); }
+            catch (Exception ignored) { return null; }
+        }
+
+        void setIfChanged(EntityLivingBase entity, Object value) {
+            Object current = get(entity);
+            if (value.equals(current)) return;
+            try {
+                // DataVar.set only stores the value server-side and returns a
+                // DataResult; Fisk's own code calls sync() on it to send the new
+                // state to clients. Without it, clients never see FLYING and
+                // render no thrusters or flight pose.
+                Object result = setter.invoke(key, entity, value);
+                if (result != null) {
+                    Method sync = result.getClass().getMethod("sync");
+                    sync.setAccessible(true);
+                    sync.invoke(result);
+                }
+            } catch (Exception ignored) { }
+        }
     }
 
     private static void moveToFormation(EntityLiving unit, EntityPlayerMP target, int index, double speed) {

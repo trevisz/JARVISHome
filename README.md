@@ -4,11 +4,11 @@ Two independent server-friendly mods for **Minecraft 1.7.10**, **Minecraft Forge
 
 ## Downloads
 
-Download the ready-to-install remapped JARs from the [GitHub Releases page](https://github.com/trevisz/JARVISHome/releases):
+Published, ready-to-install remapped JARs are on the [GitHub Releases page](https://github.com/trevisz/JARVISHome/releases). The 1.2.0 JAR listed below is the local candidate for in-game validation and has not been published yet:
 
 | Mod | Release asset | What it does |
 |---|---|---|
-| **JARVIS Home** (`forcefield`) | `forcefield-1.0.0.jar` | Configurable protection projectors, private J.A.R.V.I.S. event messages, unauthorized-access response and optional SIND armor legion. |
+| **JARVIS Home** (`forcefield`) | `forcefield-1.2.0.jar` (candidate; MP validation pending) | Configurable protection projectors, private J.A.R.V.I.S. event messages, unauthorized-access response and optional SIND armor legion. |
 | **Automatic World Backup** (`worldbackup`) | `worldbackup-1.0.0.jar` | Scheduled server-world snapshots, RAR/ZIP compression, status menu and backup rotation. |
 
 Use the release downloads rather than Gradle's plain `jar` output. The release JARs are built with ForgeGradle's `reobf` task for runtime use.
@@ -56,9 +56,11 @@ The projector owner receives private J.A.R.V.I.S. messages about unauthorized ac
 
 ### Bracelete and Iron Legion hangar
 
-The **Iron Legion Command Bracelet** is in the JARVIS Home creative tab. Hold it and right-click the top of a solid floor to register a hangar. The mod places ten Fisk **Holographic Display Stands** in a line with one empty block between them; it checks every target before placement and does not replace existing blocks. Stands intentionally remain empty and unassigned so their holograms do not duplicate the owner's skin.
+The **Iron Legion Command Bracelet** is in the JARVIS Home creative tab. Hold it and right-click the top of a solid floor to register a hangar. The mod places ten Fisk **Holographic Display Stands** in a line with one empty block between them; it checks every target before placement and does not replace existing blocks. The stands visibly wear the ten configured suits. Their inventory is cleared only while the corresponding suit is deployed or piloted, then restored when it returns.
 
-Keep the bracelet anywhere in your inventory and press **G** to call or recall the legion. Change the key under **Options → Controls → JARVIS Home**. The server checks bracelet ownership and the hangar's owner UUID before acting. The server allows at most two active legions at once and uses a 12-second cooldown between cycles.
+Keep the bracelet anywhere in your inventory and press **G** to call or recall the Legion. Press **H** to call one random available suit without audio; press H again after exiting the suit to return that same roster slot. If G has already called the Legion, H detaches one unit and G continues with the other suits. Rebind either key under **Options → Controls → JARVIS Home**. The server checks bracelet ownership and the hangar's owner UUID before acting. The server allows at most two active J.A.R.V.I.S. units/missions at once and uses a 12-second cooldown between cycles.
+
+Only the hangar owner can enter a suit or interact with the registered stands. Sentry Mode returning an armor as an entity transfers control back to J.A.R.V.I.S. Pilot death, disconnect, or manual removal of tagged armor pieces removes the remaining tagged pieces without drops and restores that roster slot. Hangar removal is blocked while any suit is deployed or piloted. To move the hangar, wait until all suits return and exit any suit, then hold the bracelet and right-click one of its stands; all ten stand inventories are cleared before the stands and registration are removed.
 
 The configured SIND suits are:
 
@@ -75,9 +77,9 @@ sind:warmachine_mk3
 sind:warmachine_mk4
 ```
 
-On the ground the armors use Minecraft's land navigation to follow and circle the owner. When the owner is airborne, they switch to flight and follow in the air. They engage nearby hostile mobs and the mob the owner attacks. Target discovery is throttled to twice per second to reduce server work. Destroyed units are recreated during an active mission. On recall, logout or recovery after a restart, the service cleans up tagged units without force-loading chunks.
+On the ground the armors use Minecraft's land navigation and turn off flight to follow the owner from varied, spaced positions. When the owner is airborne, they turn on Fisk flight and move using Minecraft block collisions. A solo suit flies to a spot in front of the player, lands and faces the same direction so its back faces the player for entry. They engage nearby hostile mobs and the mob the owner attacks; units from the same hangar cannot hurt one another. Target discovery is throttled to every 10 ticks. Once selected, a hostile target stays pinned until it dies, despawns or changes dimension. Pursuit pauses while its chunk is unloaded and resumes when it loads; chunks are never force-loaded. Destroyed Legion units are recreated during an active mission. On recall, logout or recovery after a restart, the service removes tagged units and restores stands when their chunks load.
 
-Four included MP3s play in sequence: the player call, the lead armor's arrival response, the player recall, then one nearby armor's return response. The server sends each clip to nearby clients once; each client queues playback and applies light distance attenuation.
+The four included MP3s play for G Legion call/arrival/recall/return. Solo H calls and recalls are silent. The server sends each clip to nearby clients once; each client queues playback and applies light distance attenuation.
 
 ### JARVIS Home limitations
 
@@ -112,7 +114,7 @@ cd ..\WorldBackup
 .\gradlew.bat reobf
 ```
 
-The distribution files are `ForceField/build/libs/forcefield-1.0.0.jar` and `WorldBackup/build/libs/worldbackup-1.0.0.jar`. Use `reobf`; a plain `jar` task leaves development mappings and can crash Forge at runtime.
+The distribution files are `ForceField/build/libs/forcefield-1.2.0.jar` and `WorldBackup/build/libs/worldbackup-1.0.0.jar`. Use `reobf`; a plain `jar` task leaves development mappings and can crash Forge at runtime. JARVIS Home 1.2.0 is a local candidate until its in-game multiplayer behavior is validated.
 
 ## Repository map
 

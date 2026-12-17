@@ -36,7 +36,7 @@ configurations.all {
     }
 }
 
-version = '1.0.0'
+version = '1.2.0'
 group = 'br.com.securityforcefield'
 archivesBaseName = 'forcefield'
 
